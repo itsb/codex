@@ -127,12 +127,23 @@ jobs:
           esac
           echo "flavor=$flavor" >> "$GITHUB_OUTPUT"
 
+      - name: Cache Cargo release output
+        uses: actions/cache@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5.0.4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            codex-rs/target
+          key: ${{ runner.os }}-codex-release-no-lto-${{ matrix.target }}-${{ hashFiles('codex-rs/Cargo.lock') }}
+
       - name: Build canonical Codex package
         env:
           VERSION: ${{ steps.version.outputs.value }}
           TARGET: ${{ matrix.target }}
           # Limit concurrent release code generation to keep hosted runner memory stable.
           CARGO_BUILD_JOBS: "2"
+          # Skip thin LTO to keep this standalone fork build within hosted-runner limits.
+          CARGO_PROFILE_RELEASE_LTO: "false"
           GIT_CONFIG_COUNT: "1"
           GIT_CONFIG_KEY_0: http.version
           GIT_CONFIG_VALUE_0: HTTP/1.1
