@@ -49,7 +49,7 @@ fn program_resume_does_not_require_a_known_terminal_brand() {
 }
 
 #[test]
-fn live_palette_requires_a_supported_direct_local_terminal() {
+fn live_palette_supports_ssh_and_tmux_with_runtime_mode_detection() {
     let term = "xterm-256color";
     let focus_only = Some(LivePalette::FocusOnly);
     let notifications = Some(LivePalette::Notifications);
@@ -61,15 +61,15 @@ fn live_palette_requires_a_supported_direct_local_terminal() {
         (TerminalName::Kitty, None, term, false, notifications),
         (TerminalName::Iterm2, None, term, false, notifications),
         (TerminalName::Unknown, None, term, false, None),
-        (TerminalName::Ghostty, None, term, true, None),
-        (TerminalName::Ghostty, tmux.clone(), term, false, None),
+        (TerminalName::Ghostty, None, term, true, notifications),
+        (TerminalName::Ghostty, tmux.clone(), term, false, notifications),
         (TerminalName::Ghostty, zellij.clone(), term, false, None),
         (TerminalName::Ghostty, None, "screen-256color", false, None),
         (TerminalName::Ghostty, None, "tmux-256color", false, None),
         (TerminalName::Ghostty, None, "dumb", false, None),
         (TerminalName::Orca, None, term, false, focus_only),
-        (TerminalName::Orca, None, term, true, None),
-        (TerminalName::Orca, tmux, term, false, None),
+        (TerminalName::Orca, None, term, true, notifications),
+        (TerminalName::Orca, tmux, term, false, notifications),
         (TerminalName::Orca, zellij, term, false, None),
         (TerminalName::Orca, None, "screen-256color", false, None),
         (TerminalName::Orca, None, "tmux-256color", false, None),
@@ -91,7 +91,7 @@ fn live_palette_requires_a_supported_direct_local_terminal() {
         term,
     );
     assert_eq!(live_palette_for(&pane, term, /*ssh*/ false), notifications);
-    assert_eq!(live_palette_for(&pane, term, /*ssh*/ true), None);
+    assert_eq!(live_palette_for(&pane, term, /*ssh*/ true), notifications);
 }
 
 #[test]

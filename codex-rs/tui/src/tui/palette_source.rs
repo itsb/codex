@@ -181,6 +181,14 @@ impl PaletteSource {
             (Phase::AwaitReset, TerminalEvent::ColorSchemeReporting(2)) => {
                 self.phase = Phase::Enable;
             }
+            // Unknown or already-owned modes cannot provide notifications we can
+            // safely subscribe to. Keep focus-triggered palette refresh available.
+            (Phase::AwaitReset, TerminalEvent::ColorSchemeReporting(_)) => {
+                self.phase = Phase::FocusOnly {
+                    pending: 0,
+                    refresh: false,
+                };
+            }
             (Phase::Listening, TerminalEvent::ColorSchemeChanged) => self.request_refresh(),
             (
                 Phase::Listening | Phase::FocusOnly { pending: 1.., .. },

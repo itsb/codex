@@ -1201,6 +1201,7 @@ pub async fn run_main(
 ) -> std::io::Result<AppExitInfo> {
     #[cfg(not(target_os = "linux"))]
     system_motion::initialize().await;
+    terminal_capabilities::probe_tmux_hyperlinks().await;
     startup_recovery::scope(async move {
         // The Linux portal can stall. Overlap its bounded lookup with validation and
         // bootstrap loading, but join it before deriving any animation settings.

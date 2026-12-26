@@ -15,6 +15,7 @@ pub(crate) mod terminal_probe;
 mod tests;
 mod tmux;
 mod tmux_clipboard;
+mod tmux_hyperlinks;
 
 use codex_terminal_detection::Multiplexer;
 use codex_terminal_detection::TerminalBackend;
@@ -22,6 +23,9 @@ use codex_terminal_detection::TerminalInfo;
 use codex_terminal_detection::TerminalName;
 use codex_terminal_detection::terminal_info;
 use std::io::IsTerminal;
+use std::sync::OnceLock;
+
+static TMUX_HYPERLINKS_SUPPORTED: OnceLock<bool> = OnceLock::new();
 
 pub use codex_terminal_detection::StdoutColorLevel;
 pub(crate) use codex_terminal_detection::is_ssh_session;
@@ -34,6 +38,19 @@ pub(crate) use terminal_identity::requires_inline_screen;
 pub(crate) use tmux::MouseCapture;
 pub(crate) use tmux::sample_mouse;
 pub(crate) use tmux_clipboard::copy as copy_to_client_buffer;
+
+pub(crate) async fn probe_tmux_hyperlinks() {
+    if std::io::stdout().is_terminal()
+        && std::env::var_os("STY").is_none()
+        && std::env::var_os("ZELLIJ").is_none()
+        && std::env::var_os("ZELLIJ_SESSION_NAME").is_none()
+        && std::env::var_os("ZELLIJ_VERSION").is_none()
+        && matches!(terminal_info().multiplexer, Some(Multiplexer::Tmux { .. }))
+    {
+        let supported = tmux_hyperlinks::probe().await;
+        let _ = TMUX_HYPERLINKS_SUPPORTED.set(supported);
+    }
+}
 
 #[cfg(target_os = "linux")]
 pub(crate) fn is_wsl_session() -> bool {
@@ -268,7 +285,21 @@ pub(crate) fn live_palette() -> Option<LivePalette> {
 
 #[cfg(unix)]
 fn live_palette_for(terminal: &TerminalInfo, term: Option<&str>, ssh: bool) -> Option<LivePalette> {
-    if !is_direct_local_terminal(terminal, term, ssh) {
+    if term == Some("dumb") {
+        return None;
+    }
+    // tmux 3.6+ negotiates DEC mode 2031 with its clients and forwards palette
+    // notifications to the pane. PaletteSource verifies mode support at runtime.
+    if matches!(terminal.multiplexer, Some(Multiplexer::Tmux { .. })) {
+        return Some(LivePalette::Notifications);
+    }
+    // SSH carries terminal control replies transparently. The mode probe below
+    // determines whether the client supports live notifications. TERM can name
+    // a local multiplexer even when its environment is not present remotely.
+    if ssh {
+        return Some(LivePalette::Notifications);
+    }
+    if terminal.multiplexer.is_some() || !is_direct_terminal(terminal, term) {
         return None;
     }
     match terminal.name {
@@ -540,6 +571,14 @@ pub(crate) enum WebLinkDisplay {
 }
 
 pub(crate) fn web_link_display(terminal: &TerminalInfo, term: Option<&str>) -> WebLinkDisplay {
+    if term == Some("dumb") {
+        return WebLinkDisplay::WithDestination;
+    }
+    if matches!(terminal.multiplexer, Some(Multiplexer::Tmux { .. }))
+        && TMUX_HYPERLINKS_SUPPORTED.get().copied().unwrap_or(false)
+    {
+        return WebLinkDisplay::LabelOnly;
+    }
     if !is_direct_terminal(terminal, term) {
         return WebLinkDisplay::WithDestination;
     }
