@@ -302,14 +302,29 @@ jobs:
           run = json.loads(subprocess.check_output([
               "gh", "api", f"repos/{repository}/actions/runs/{run_id}"
           ]))
-          expected = {
-              "conclusion": "success",
-              "path": ".github/workflows/itsb-codex-release.yml",
-          }
-          if any(run.get(key) != value for key, value in expected.items()) or (
-              run.get("head_repository", {}).get("full_name") != repository
+          if (
+              run.get("path") != ".github/workflows/itsb-codex-release.yml"
+              or run.get("head_repository", {}).get("full_name") != repository
           ):
-              raise SystemExit("source run must be a successful release workflow from this repository")
+              raise SystemExit("source run must be the release workflow from this repository")
+          if run.get("conclusion") != "success":
+              jobs = json.loads(subprocess.check_output([
+                  "gh", "api", f"repos/{repository}/actions/runs/{run_id}/jobs?per_page=100"
+              ]))["jobs"]
+              linux_build_succeeded = any(
+                  job.get("name") == "Build x86_64-unknown-linux-musl"
+                  and job.get("conclusion") == "success"
+                  for job in jobs
+              )
+              artifacts = json.loads(subprocess.check_output([
+                  "gh", "api", f"repos/{repository}/actions/runs/{run_id}/artifacts?per_page=100"
+              ]))["artifacts"]
+              linux_artifact_exists = any(
+                  artifact.get("name") == "itsb-linux-x64" and not artifact.get("expired")
+                  for artifact in artifacts
+              )
+              if not (linux_build_succeeded and linux_artifact_exists):
+                  raise SystemExit("source run must contain a successful Linux package and its build artifact")
           source_sha = run["head_sha"]
           subprocess.run(["git", "cat-file", "-e", f"{source_sha}^{{commit}}"], check=True)
           subprocess.run(["git", "checkout", "--detach", source_sha], check=True)
