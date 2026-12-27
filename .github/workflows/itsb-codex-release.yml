@@ -457,3 +457,10 @@ jobs:
           publish_if_missing "@itsbfb/codex-darwin-arm64" "$VERSION-darwin-arm64" "dist/itsb-codex-darwin-arm64.tgz"
           publish_if_missing "@itsbfb/codex-linux-x64" "$VERSION-linux-x64" "dist/itsb-codex-linux-x64.tgz"
           publish_if_missing "@itsbfb/codex" "$VERSION" "dist/itsb-codex-${VERSION}.tgz"
+
+      - name: Publish completed GitHub release
+        if: ${{ inputs.validated_run_id != '' && inputs.publish_npm == true }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: gh release edit "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --draft=false --prerelease
