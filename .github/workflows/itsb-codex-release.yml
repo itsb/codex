@@ -462,12 +462,24 @@ jobs:
             package_name="$1"
             package_version="$2"
             tarball="$3"
-            if npm view "$package_name@$package_version" version >/dev/null 2>&1; then
+            if npm view "$package_name@$package_version" version --prefer-online >/dev/null 2>&1; then
               echo "$package_name@$package_version already published; skipping"
             else
               # npm publish assigns the requested dist-tag with OIDC; a separate
               # npm dist-tag command cannot use the trusted-publisher credential.
-              npm publish "./$tarball" --access public --tag "$NPM_DIST_TAG"
+              if npm publish "./$tarball" --access public --tag "$NPM_DIST_TAG"; then
+                return 0
+              fi
+              # A previous trusted publish can succeed before the registry packument
+              # becomes visible. Treat a duplicate publish as success once it appears.
+              for attempt in {1..12}; do
+                if npm view "$package_name@$package_version" version --prefer-online >/dev/null 2>&1; then
+                  echo "$package_name@$package_version is available after a prior publish"
+                  return 0
+                fi
+                sleep 5
+              done
+              return 1
             fi
           }
           publish_if_missing "@itsbfb/codex-darwin-arm64" "$VERSION-darwin-arm64" "dist/itsb-codex-darwin-arm64.tgz"
