@@ -21,7 +21,7 @@ on:
         default: false
         type: boolean
       validated_run_id:
-        description: "Reuse packages from a successful release-workflow run at the version's existing tag"
+        description: "Promote a successful Linux build using Darwin assets attached to its release tag"
         required: false
         type: string
   push:
@@ -420,6 +420,13 @@ jobs:
             gzip -dc "$asset" | gzip -9 -n > "$asset.tmp"
             mv "$asset.tmp" "$asset"
           done
+
+      - name: Upload promoted release assets
+        if: ${{ inputs.validated_run_id != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ steps.version.outputs.tag }}
+        run: gh release upload "$RELEASE_TAG" dist/* --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Create GitHub Release
         if: ${{ (github.event_name == 'push' || inputs.publish_npm == true) && inputs.validated_run_id == '' }}
