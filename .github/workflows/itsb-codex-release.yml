@@ -467,18 +467,17 @@ jobs:
             else
               # npm publish assigns the requested dist-tag with OIDC; a separate
               # npm dist-tag command cannot use the trusted-publisher credential.
-              if npm publish "./$tarball" --access public --tag "$NPM_DIST_TAG"; then
-                return 0
-              fi
-              # A previous trusted publish can succeed before the registry packument
-              # becomes visible. Treat a duplicate publish as success once it appears.
-              for attempt in {1..12}; do
+              npm publish "./$tarball" --access public --tag "$NPM_DIST_TAG" || true
+              # npm can accept a large tarball before making its version visible.
+              # Poll the packument so the workflow does not report completion early.
+              for attempt in {1..36}; do
                 if npm view "$package_name@$package_version" version --prefer-online >/dev/null 2>&1; then
-                  echo "$package_name@$package_version is available after a prior publish"
+                  echo "$package_name@$package_version is available in the registry"
                   return 0
                 fi
-                sleep 5
+                sleep 10
               done
+              echo "$package_name@$package_version did not become visible after publishing" >&2
               return 1
             fi
           }
