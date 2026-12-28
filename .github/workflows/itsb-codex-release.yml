@@ -55,7 +55,7 @@ jobs:
     timeout-minutes: 360
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(inputs.platforms == 'linux' && '{"include":[{"runner":"ubuntu-24.04","target":"x86_64-unknown-linux-musl","os":"linux","cpu":"x64","npm_tag":"linux-x64"}]}' || inputs.platforms == 'macos' && '{"include":[{"runner":"macos-15","target":"aarch64-apple-darwin","os":"darwin","cpu":"arm64","npm_tag":"darwin-arm64"}]}' || '{"include":[{"runner":"macos-15","target":"aarch64-apple-darwin","os":"darwin","cpu":"arm64","npm_tag":"darwin-arm64"},{"runner":"ubuntu-24.04","target":"x86_64-unknown-linux-musl","os":"linux","cpu":"x64","npm_tag":"linux-x64"}]}') }}
+      matrix: ${{ fromJSON(inputs.platforms == 'linux' && '{"include":[{"runner":"ubuntu-24.04","target":"x86_64-unknown-linux-musl","os":"linux","cpu":"x64","npm_tag":"linux-x64"}]}' || inputs.platforms == 'macos' && '{"include":[{"runner":"macos-15-intel","target":"aarch64-apple-darwin","os":"darwin","cpu":"arm64","npm_tag":"darwin-arm64"}]}' || '{"include":[{"runner":"macos-15-intel","target":"aarch64-apple-darwin","os":"darwin","cpu":"arm64","npm_tag":"darwin-arm64"},{"runner":"ubuntu-24.04","target":"x86_64-unknown-linux-musl","os":"linux","cpu":"x64","npm_tag":"linux-x64"}]}') }}
 
     steps:
       - uses: actions/checkout@v4
