@@ -224,21 +224,33 @@ jobs:
         env:
           VERSION: ${{ steps.version.outputs.value }}
           TARGET: ${{ matrix.target }}
+          HOST_ARCH: ${{ runner.arch }}
+          PACKAGE_CPU: ${{ matrix.cpu }}
         shell: bash
         run: |
-          npm install --prefix "$RUNNER_TEMP/codex-smoke" --no-audit --no-fund \
-            "./dist/itsb-codex-${{ matrix.npm_tag }}.tgz"
-          test "$("$RUNNER_TEMP/codex-smoke/node_modules/.bin/codex" --version)" = "codex-cli $VERSION"
-          "$RUNNER_TEMP/codex-smoke/node_modules/.bin/codex" --help > /dev/null
-          package/bin/codex-code-mode-host --help > /dev/null
-          package/bin/codex-exec-server --help > /dev/null
-          package/codex-path/rg --version > /dev/null
-          if [[ "$TARGET" == *apple-darwin ]]; then
+          if [[ "$HOST_ARCH" == "$PACKAGE_CPU" ]]; then
+            npm install --prefix "$RUNNER_TEMP/codex-smoke" --no-audit --no-fund \
+              "./dist/itsb-codex-${{ matrix.npm_tag }}.tgz"
+            test "$("$RUNNER_TEMP/codex-smoke/node_modules/.bin/codex" --version)" = "codex-cli $VERSION"
+            "$RUNNER_TEMP/codex-smoke/node_modules/.bin/codex" --help > /dev/null
+            package/bin/codex-code-mode-host --help > /dev/null
+            package/bin/codex-exec-server --help > /dev/null
+            package/codex-path/rg --version > /dev/null
+            if [[ "$TARGET" == *apple-darwin ]]; then
+              codesign --verify package/bin/codex
+              codesign --verify package/bin/codex-code-mode-host
+              codesign --verify package/bin/codex-exec-server
+            else
+              package/codex-resources/bwrap --version > /dev/null
+            fi
+          else
+            npm pack --dry-run --json "./dist/itsb-codex-${{ matrix.npm_tag }}.tgz" > /dev/null
+            file package/bin/codex | grep -F 'arm64'
+            file package/bin/codex-code-mode-host | grep -F 'arm64'
+            file package/bin/codex-exec-server | grep -F 'arm64'
             codesign --verify package/bin/codex
             codesign --verify package/bin/codex-code-mode-host
             codesign --verify package/bin/codex-exec-server
-          else
-            package/codex-resources/bwrap --version > /dev/null
           fi
 
       - name: Release validated platform independently
